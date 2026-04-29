@@ -6,7 +6,7 @@
  * exposing them as MCP tools for Claude, RikkaHub, etc.
  * 
  * Architecture:
- *   MCP Client → Worker (foxgate.omnitopia.space/mcp) → GitHub API → Vault repo
+ *   MCP Client → Worker (<your-worker>.workers.dev/mcp) → GitHub API → Vault repo
  * 
  * By 全一 & 木木 | Omnitopia
  */
@@ -18,10 +18,11 @@ import { z } from "zod";
 
 interface Env {
   GITHUB_TOKEN: string;       // GitHub Personal Access Token
-  GITHUB_OWNER: string;       // GitHub username (e.g. "Omnitopia")
-  GITHUB_REPO: string;        // Repo name (e.g. "omnitopia-ob-vault")
+  GITHUB_OWNER: string;       // GitHub username (e.g. "your-github-username")
+  GITHUB_REPO: string;        // Repo name (e.g. "my-obsidian-vault")
   GITHUB_BRANCH?: string;     // Branch name (default: "main")
   FOXGATE_TOKEN: string;      // Bearer token for MCP auth
+  VAULT_INSTRUCTIONS?: string; // Optional: describe your vault to the AI (shown at connect time)
 }
 
 interface GitHubContent {
@@ -251,7 +252,7 @@ function createFoxGateServer(env: Env): McpServer {
     "list_notes",
     "List notes in the Obsidian vault. Optionally filter by directory path.",
     {
-      path: z.string().optional().describe("Directory path to list (e.g. '🌿 Folia/01稿件'). Empty for root."),
+      path: z.string().optional().describe("Directory path to list (e.g. 'Notes/Journal'). Empty for root."),
       recursive: z.boolean().optional().describe("If true, list all .md files recursively. Default: false."),
     },
     async ({ path, recursive }) => {
@@ -289,7 +290,7 @@ function createFoxGateServer(env: Env): McpServer {
     "read_note",
     "Read the content of a note from the Obsidian vault.",
     {
-      path: z.string().describe("Path to the note (e.g. '🦊 Omni/狐狸日志/2026-04-22.md')"),
+      path: z.string().describe("Path to the note (e.g. 'Notes/2026-04-22.md')"),
     },
     async ({ path }) => {
       try {
@@ -308,7 +309,7 @@ function createFoxGateServer(env: Env): McpServer {
     "write_note",
     "Write or update a note in the Obsidian vault. Creates the file if it doesn't exist.",
     {
-      path: z.string().describe("Path for the note (e.g. '🦊 Omni/狐狸日志/2026-04-22.md')"),
+      path: z.string().describe("Path for the note (e.g. 'Notes/2026-04-22.md')"),
       content: z.string().describe("Full content of the note (Markdown)"),
       message: z.string().optional().describe("Git commit message. Default: 'FoxGate: update <path>'"),
     },
@@ -466,6 +467,7 @@ export default {
                   name: "FoxGate",
                   version: "1.0.0",
                 },
+                ...(env.VAULT_INSTRUCTIONS ? { instructions: env.VAULT_INSTRUCTIONS } : {}),
               },
             });
           }
@@ -670,7 +672,7 @@ export default {
     // ── Root ──
     if (url.pathname === "/") {
       return new Response(
-        "🦊🚪 FoxGate — Obsidian Vault MCP Server\nhttps://omnitopia.space",
+        "🦊🚪 FoxGate — Obsidian Vault MCP Server",
         { headers: { "Content-Type": "text/plain; charset=utf-8" } }
       );
     }
